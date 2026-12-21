@@ -5,8 +5,15 @@
 #include <imgui.h>
 #include <backends/imgui_impl_opengl3.h>
 #include <backends/imgui_impl_glfw.h>
+
+#include <cuda_runtime.h>
+#include <cuda.h>
 #include <cudaGL.h>
 #include <cuda_gl_interop.h>
+#include <surface_indirect_functions.h>
+#include <vector_types.h>
+#include <vector_functions.h>
+
 
 #define CUDA_CHECK(par) while (true) \
 { \
@@ -16,6 +23,23 @@ if (err != cudaSuccess) { \
 } \
 else { break; }  }
 
+
+__global__ void render(cudaSurfaceObject_t surf, int width, int height)
+{
+	int x = blockIdx.x * blockDim.x + threadIdx.x;
+	int y = blockIdx.y * blockDim.y + threadIdx.y;
+
+	if (x >= width || y >= height)
+	{
+		return;
+	}
+
+	float4 col = make_float4(1.0f, 0.0f, 0.0f, 1.0f);
+	
+	surf2Dwrite(col, surf, x * sizeof(float4), y);
+
+	
+}
 
 void error_callback(int error, const char* description)
 {
@@ -115,33 +139,46 @@ int main()
 		{
 			std::cout << "Resizing Viewport!\n";
 
-			oldviewwidth = newviewwidth;
-			oldviewheight = newviewheight;
+			
 			glBindTexture(GL_TEXTURE_2D, viewportTextureID);
 
 			glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA32F, newviewwidth, newviewheight, 0, GL_RGB, GL_FLOAT, nullptr);
 			glBindTexture(GL_TEXTURE_2D, 0);
 
-
+			if (oldviewwidth != -1)
+			{
+				CUDA_CHECK(cudaGraphicsUnregisterResource(cudaBuffer));
+			}
+			
 			CUDA_CHECK(cudaGraphicsGLRegisterImage(&cudaBuffer, viewportTextureID, 
 				GL_TEXTURE_2D, 
 				cudaGraphicsRegisterFlagsSurfaceLoadStore));
+			
 
-
-			CUDA_CHECK(cudaGraphicsMapResources(1, &cudaBuffer, 0));
-			CUDA_CHECK(cudaGraphicsSubResourceGetMappedArray(&arr, cudaBuffer, 0, 0));
-
-	
-			desc.res.array.array = arr;
-			desc.resType = cudaResourceTypeArray;
-
-		
-			CUDA_CHECK(cudaCreateSurfaceObject(&surf, &desc));
+			oldviewwidth = newviewwidth;
+			oldviewheight = newviewheight;
 
 		}
 
 		glBindTexture(GL_TEXTURE_2D, viewportTextureID);
-		glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA32F, wsize.x, wsize.y, 0, GL_RGB, GL_FLOAT, nullptr);
+
+		CUDA_CHECK(cudaGraphicsMapResources(1, &cudaBuffer, 0));
+		CUDA_CHECK(cudaGraphicsSubResourceGetMappedArray(&arr, cudaBuffer, 0, 0));
+
+
+		desc.res.array.array = arr;
+		desc.resType = cudaResourceTypeArray;
+
+
+		CUDA_CHECK(cudaCreateSurfaceObject(&surf, &desc));
+
+		static const unsigned int npp = 16;
+		dim3 threads_per_block = dim3(npp, npp);
+		dim3 blocks_per_grid = dim3((newviewwidth + npp - 1) / npp, (newviewheight + npp - 1) / npp);
+		render <<<blocks_per_grid, threads_per_block>>> (surf, newviewwidth, newviewheight);
+
+		CUDA_CHECK(cudaGraphicsUnmapResources(1, &cudaBuffer, 0));
+
 		ImGui::Image(viewportTextureID, wsize, ImVec2(0, 1), ImVec2(1, 0));
 
 		ImGui::EndChild();

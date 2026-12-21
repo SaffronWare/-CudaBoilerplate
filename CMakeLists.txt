@@ -15,14 +15,13 @@ set(CMAKE_CUDA_ARCHITECTURES native)
 
 
 
-add_executable (CMakeTarget  "Main.cpp" "dependencies//glad//src//glad.c"
+add_executable (CMakeTarget  "Main.cu" "dependencies//glad//src//glad.c"
 "dependencies//imgui//backends//imgui_impl_opengl3.cpp" "dependencies//imgui//backends//imgui_impl_glfw.cpp"
 "dependencies//imgui//imgui.cpp"
 "dependencies//imgui//imgui_widgets.cpp"
 "dependencies//imgui//imgui_tables.cpp"
 "dependencies//imgui//imgui_draw.cpp"
 "dependencies//imgui//imgui_demo.cpp"
-"Render.cu"
 )
 
 target_include_directories(CMakeTarget PRIVATE "dependencies//glfw//include//GLFW")
