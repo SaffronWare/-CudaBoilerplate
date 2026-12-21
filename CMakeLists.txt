@@ -6,17 +6,29 @@ if (POLICY CMP0141)
   set(CMAKE_MSVC_DEBUG_INFORMATION_FORMAT "$<IF:$<AND:$<C_COMPILER_ID:MSVC>,$<CXX_COMPILER_ID:MSVC>>,$<$<CONFIG:Debug,RelWithDebInfo>:EditAndContinue>,$<$<CONFIG:Debug,RelWithDebInfo>:ProgramDatabase>>")
 endif()
 
-project ("Cuda Boilerplate")
+project ("Cuda Boilerplate" LANGUAGES C CXX CUDA)
+
+find_package(CUDAToolkit REQUIRED)
 
 
 
 
-add_executable (CMakeTarget  "Main.cpp" "dependencies//glad//src//glad.c")
+add_executable (CMakeTarget  "Main.cpp" "dependencies//glad//src//glad.c"
+"dependencies//imgui//backends//imgui_impl_opengl3.cpp" "dependencies//imgui//backends//imgui_impl_glfw.cpp"
+"dependencies//imgui//imgui.cpp"
+"dependencies//imgui//imgui_widgets.cpp"
+"dependencies//imgui//imgui_tables.cpp"
+"dependencies//imgui//imgui_draw.cpp"
+"dependencies//imgui//imgui_demo.cpp"
+"Render.cu"
+)
 
 target_include_directories(CMakeTarget PRIVATE "dependencies//glfw//include//GLFW")
 add_subdirectory("dependencies//glfw")
 target_link_libraries(CMakeTarget glfw)
 target_include_directories(CMakeTarget PRIVATE "dependencies//glad//include//")
+target_include_directories(CMakeTarget PRIVATE "dependencies//imgui//")
+target_include_directories(CMakeTarget PRIVATE ${CMAKE_CUDA_TOOLKIT_INCLUDE_DIRECTORIES})
 
 
 
