@@ -8,6 +8,14 @@
 #include <cudaGL.h>
 #include <cuda_gl_interop.h>
 
+#define CUDA_CHECK(par) while (true) \
+{ \
+cudaError_t err = (par); \
+if (err != cudaSuccess) { \
+	std::cerr << cudaGetErrorString(err) << std::endl; \
+} \
+else { break; }  }
+
 
 void error_callback(int error, const char* description)
 {
@@ -69,13 +77,14 @@ int main()
 
 	GLuint viewportTextureID;
 	glGenTextures(1, &viewportTextureID);
-	glBindTexture(GL_TEXTURE_2D, viewportTextureID);
 
-	glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA32F, 0, 0, 0, GL_RGB, GL_FLOAT, nullptr);
+	cudaGraphicsResource_t cudaBuffer;
+	cudaArray_t arr;
+	cudaResourceDesc desc{};
+	cudaSurfaceObject_t surf;
 
-
-	cudaGraphicsResource* cudaBuffer;
-	cudaGraphicsGLRegisterImage(&cudaBuffer, viewportTextureID, GL_TEXTURE_2D, cudaGraphicsRegisterFlagsSurfaceLoadStore);
+	int oldviewwidth = -1;
+	int oldviewheight = -1;
 
 	while (!glfwWindowShouldClose(window)) {
 		frameTime = glfwGetTime();
@@ -99,7 +108,40 @@ int main()
 		ImGui::BeginChild("child");
 
 		auto wsize = ImGui::GetContentRegionAvail();
+		int newviewwidth = static_cast<int>(wsize.x);
+		int newviewheight = static_cast<int>(wsize.y);
 
+		if (newviewwidth != oldviewwidth || newviewheight != oldviewheight)
+		{
+			std::cout << "Resizing Viewport!\n";
+
+			oldviewwidth = newviewwidth;
+			oldviewheight = newviewheight;
+			glBindTexture(GL_TEXTURE_2D, viewportTextureID);
+
+			glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA32F, newviewwidth, newviewheight, 0, GL_RGB, GL_FLOAT, nullptr);
+			glBindTexture(GL_TEXTURE_2D, 0);
+
+
+			CUDA_CHECK(cudaGraphicsGLRegisterImage(&cudaBuffer, viewportTextureID, 
+				GL_TEXTURE_2D, 
+				cudaGraphicsRegisterFlagsSurfaceLoadStore));
+
+
+			CUDA_CHECK(cudaGraphicsMapResources(1, &cudaBuffer, 0));
+			CUDA_CHECK(cudaGraphicsSubResourceGetMappedArray(&arr, cudaBuffer, 0, 0));
+
+	
+			desc.res.array.array = arr;
+			desc.resType = cudaResourceTypeArray;
+
+		
+			CUDA_CHECK(cudaCreateSurfaceObject(&surf, &desc));
+
+		}
+
+		glBindTexture(GL_TEXTURE_2D, viewportTextureID);
+		glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA32F, wsize.x, wsize.y, 0, GL_RGB, GL_FLOAT, nullptr);
 		ImGui::Image(viewportTextureID, wsize, ImVec2(0, 1), ImVec2(1, 0));
 
 		ImGui::EndChild();
