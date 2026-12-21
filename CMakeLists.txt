@@ -1,5 +1,5 @@
 ﻿
-cmake_minimum_required (VERSION 3.10)
+cmake_minimum_required (VERSION 3.18)
 
 if (POLICY CMP0141)
   cmake_policy(SET CMP0141 NEW)
@@ -10,6 +10,8 @@ project ("Cuda Boilerplate" LANGUAGES C CXX CUDA)
 
 find_package(CUDAToolkit REQUIRED)
 
+
+set(CMAKE_CUDA_ARCHITECTURES native)
 
 
 
@@ -25,10 +27,11 @@ add_executable (CMakeTarget  "Main.cpp" "dependencies//glad//src//glad.c"
 
 target_include_directories(CMakeTarget PRIVATE "dependencies//glfw//include//GLFW")
 add_subdirectory("dependencies//glfw")
-target_link_libraries(CMakeTarget glfw)
+target_link_libraries(CMakeTarget PRIVATE glfw)
 target_include_directories(CMakeTarget PRIVATE "dependencies//glad//include//")
 target_include_directories(CMakeTarget PRIVATE "dependencies//imgui//")
 target_include_directories(CMakeTarget PRIVATE ${CMAKE_CUDA_TOOLKIT_INCLUDE_DIRECTORIES})
+target_link_libraries(CMakeTarget PRIVATE CUDA::cudart)
 
 
 

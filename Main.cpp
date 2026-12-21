@@ -5,6 +5,8 @@
 #include <imgui.h>
 #include <backends/imgui_impl_opengl3.h>
 #include <backends/imgui_impl_glfw.h>
+#include <cudaGL.h>
+#include <cuda_gl_interop.h>
 
 
 void error_callback(int error, const char* description)
@@ -59,11 +61,26 @@ int main()
 
 	ImGui_ImplGlfw_InitForOpenGL(window, true);
 	ImGui_ImplOpenGL3_Init(nullptr);
+	glfwSwapInterval(0);
+
+	double startTime = glfwGetTime();
+	double frameTime = 0.0;
+	double fps;
+
+	GLuint viewportTextureID;
+	glGenTextures(1, &viewportTextureID);
+	glBindTexture(GL_TEXTURE_2D, viewportTextureID);
+
+	glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA32F, 0, 0, 0, GL_RGB, GL_FLOAT, nullptr);
 
 
+	cudaGraphicsResource* cudaBuffer;
+	cudaGraphicsGLRegisterImage(&cudaBuffer, viewportTextureID, GL_TEXTURE_2D, cudaGraphicsRegisterFlagsSurfaceLoadStore);
 
 	while (!glfwWindowShouldClose(window)) {
-
+		frameTime = glfwGetTime();
+		fps = 1.0 / (frameTime - startTime);
+		startTime = frameTime;
 		glfwPollEvents();
 
 		ImGui_ImplOpenGL3_NewFrame();
@@ -73,9 +90,20 @@ int main()
 		ImGui::DockSpaceOverViewport();
 
 		ImGui::Begin("Test Window");
-		ImGui::Text("This is some useful text.");
+		ImGui::Text("This is some useful text. %f", fps);
 		ImGui::End();
 
+		ImGui::Begin("Viewport");
+
+
+		ImGui::BeginChild("child");
+
+		auto wsize = ImGui::GetContentRegionAvail();
+
+		ImGui::Image(viewportTextureID, wsize, ImVec2(0, 1), ImVec2(1, 0));
+
+		ImGui::EndChild();
+		ImGui::End();
 		ImGui::Render();
 
 
@@ -88,6 +116,8 @@ int main()
 		ImGui_ImplOpenGL3_RenderDrawData(ImGui::GetDrawData());
 
 		glfwSwapBuffers(window);
+		
+
 	}
 
 	ImGui_ImplOpenGL3_Shutdown();
